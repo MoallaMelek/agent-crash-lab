@@ -119,12 +119,19 @@ def build_results(cells: list[dict[str, Any]], *, run_info: dict[str, Any]) -> d
     }
 
 
-def validate_results(data: dict[str, Any]) -> list[str]:
+def validate_results(data: Any) -> list[str]:
     """Problems with a results document (empty list when valid)."""
+    if not isinstance(data, dict):
+        return ['results must be an object']
+    if 'cells' in data and not isinstance(data['cells'], list):
+        return ['cells must be a list']
     problems = [f'missing top-level key {k!r}' for k in REQUIRED_TOP if k not in data]
     if data.get('schema') != SCHEMA:
         problems.append(f'schema is {data.get("schema")!r}, expected {SCHEMA!r}')
     for i, cell in enumerate(data.get('cells', [])):
+        if not isinstance(cell, dict):
+            problems.append(f'cell {i}: expected an object')
+            continue
         for k in REQUIRED_CELL:
             if k not in cell:
                 problems.append(f'cell {i} ({cell.get("id")}): missing {k!r}')

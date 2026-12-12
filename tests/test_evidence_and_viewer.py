@@ -107,3 +107,11 @@ def test_timeline_zero_write_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPa
             timeline.append('lost')
     finally:
         timeline.close()
+
+
+@pytest.mark.parametrize('payload', [None, [], 7, 'invalid', {'cells': None}, {'cells': {}}, {'cells': [None, 2]}])
+def test_malformed_results_raise_validation_error(tmp_path: Path, payload: object) -> None:
+    path = tmp_path / 'invalid.json'
+    path.write_text(json.dumps(payload), encoding='utf-8')
+    with pytest.raises(ValueError, match='invalid results file'):
+        load_results(path)

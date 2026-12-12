@@ -297,3 +297,15 @@ an agreed issue first. [`docs/UPSTREAM_NOTES.md`](docs/UPSTREAM_NOTES.md) is an 
 
 Pydantic and Pydantic AI are trademarks of their respective owners. This repository is not
 affiliated with or endorsed by them.
+
+
+### Persistence validation regressions
+
+History snapshots and timeline events retry short operating-system writes before
+`fsync`. A zero-byte write raises an I/O error rather than silently publishing
+truncated evidence. A failed history write preserves the previous committed
+snapshot. Evidence loading rejects non-object roots, non-list cell collections,
+and non-object cells with a validation error.
+
+Run these regressions with `uv run pytest tests/test_history_tail.py tests/test_evidence_and_viewer.py`, or run `uv run pytest` for the
+complete crash/resume suite.
