@@ -150,3 +150,32 @@ def test_restart_ignores_history(tmp_path: Path, fakepay: FakePay) -> None:
     plan = _plan(tmp_path, CellConfig(resume='restart', kill='after_effect'), h, fakepay)
     assert plan.history is None
     assert not plan.fallback_restart
+
+
+def test_history_retries_short_writes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    real_write = os.write
+
+    def short_write(fd: int, data: bytes) -> int:
+        return real_write(fd, data[:7])
+
+    monkeypatch.setattr(os, 'write', short_write)
+    history = HistoryFile(tmp_path / 'history.json')
+    history.save([PROMPT_REQ, ModelResponse(parts=[call()])])
+    loaded = history.load()
+    assert loaded is not None
+    assert len(loaded) == 2
+
+
+def test_failed_history_write_keeps_committed_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    history = HistoryFile(tmp_path / 'history.json')
+    history.save([PROMPT_REQ])
+    monkeypatch.setattr(os, 'write', lambda fd, data: 0)
+    with pytest.raises(OSError, match='no progress'):
+        history.save([PROMPT_REQ, ModelResponse(parts=[call()])])
+    loaded = history.load()
+    assert loaded is not None
+    assert len(loaded) == 1

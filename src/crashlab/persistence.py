@@ -48,7 +48,12 @@ class HistoryFile:
         data = ModelMessagesTypeAdapter.dump_json(messages)
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
         try:
-            os.write(fd, data)
+            remaining = memoryview(data)
+            while remaining:
+                written = os.write(fd, remaining)
+                if written <= 0:
+                    raise OSError('history write made no progress')
+                remaining = remaining[written:]
             os.fsync(fd)
         finally:
             os.close(fd)
