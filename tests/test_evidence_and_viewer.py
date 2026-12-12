@@ -78,3 +78,32 @@ def test_timeline_survives_torn_last_line(tmp_path: Path) -> None:
     assert events[0]['seq'] == 1
     assert events[1]['seq'] == 2
     assert read_timeline(tmp_path / 'missing.jsonl') == []
+
+
+def test_timeline_retries_short_writes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    real_write = os.write
+
+    def short_write(fd: int, data: bytes) -> int:
+        return real_write(fd, data[:5])
+
+    monkeypatch.setattr(os, 'write', short_write)
+    timeline = Timeline(tmp_path / 'short.jsonl', attempt=1)
+    try:
+        timeline.append('complete', details='long event payload')
+    finally:
+        timeline.close()
+    assert read_timeline(tmp_path / 'short.jsonl')[0]['event'] == 'complete'
+
+
+def test_timeline_zero_write_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    monkeypatch.setattr(os, 'write', lambda fd, data: 0)
+    timeline = Timeline(tmp_path / 'zero.jsonl', attempt=1)
+    try:
+        with pytest.raises(OSError, match='no progress'):
+            timeline.append('lost')
+    finally:
+        timeline.close()

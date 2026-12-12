@@ -79,7 +79,12 @@ class Timeline:
             **fields,
         }
         line = (json.dumps(record, sort_keys=True, default=str) + '\n').encode()
-        os.write(self._fd, line)
+        remaining = memoryview(line)
+        while remaining:
+            written = os.write(self._fd, remaining)
+            if written <= 0:
+                raise OSError('timeline write made no progress')
+            remaining = remaining[written:]
         os.fsync(self._fd)
 
     def close(self) -> None:
